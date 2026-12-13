@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <h1>Загрузи книгу — получи игру по ней</h1>
+  <p class="muted">Книгоквест сам найдёт героев, реплики и главы и составит вопросы.
+    Всё работает на твоём компьютере, без платных нейросетей.</p>
+</section>
+
+<form class="card upload" action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data" id="upload-form">
+  <label class="dropzone" id="dropzone">
+    <input type="file" name="book" id="book-input" accept=".txt,.fb2,.zip,.epub" required>
+    <span class="dropzone-icon">📖</span>
+    <span class="dropzone-title" id="dropzone-title">Перетащи файл сюда или нажми, чтобы выбрать</span>
+    <span class="muted small">{{ formats }} · до 50 МБ</span>
+  </label>
+  <button class="btn btn-primary" type="submit" id="upload-btn" disabled>Загрузить</button>
+</form>
+
+{% if books %}
+<section>
+  <h2>Мои книги</h2>
+  <div class="book-list">
+    {% for b in books %}
+    <a class="card book-card" href="{{ url_for('book', book_id=b.id) }}">
+      <div class="book-spine" aria-hidden="true"></div>
+      <div class="book-info">
+        <div class="book-title">{{ b.title }}</div>
+        {% if b.author %}<div class="muted">{{ b.author }}</div>{% endif %}
+        <div class="small muted">
+          {% if b.status == 'ready' %}
+            {{ b.chapters | plural('глава,главы,глав') }} · {{ b.characters | plural('герой,героя,героев') }}
+          {% else %}
+            <span class="badge badge-{{ b.status }}">{{ status_text[b.status] }}</span>
+          {% endif %}
+        </div>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const input = document.getElementById('book-input');
+  const zone = document.getElementById('dropzone');
+  const title = document.getElementById('dropzone-title');
+  const btn = document.getElementById('upload-btn');
+  const form = document.getElementById('upload-form');
+
+  function update() {
+    const f = input.files[0];
+    btn.disabled = !f;
+    title.textContent = f ? f.name : 'Перетащи файл сюда или нажми, чтобы выбрать';
+    zone.classList.toggle('has-file', !!f);
+  }
+  input.addEventListener('change', update);
+  ['dragenter', 'dragover'].forEach(e => zone.addEventListener(e, ev => {
+    ev.preventDefault(); zone.classList.add('drag');
+  }));
+  ['dragleave', 'drop'].forEach(e => zone.addEventListener(e, ev => {
+    ev.preventDefault(); zone.classList.remove('drag');
+  }));
+  zone.addEventListener('drop', ev => {
+    if (ev.dataTransfer.files.length) { input.files = ev.dataTransfer.files; update(); }
+  });
+  form.addEventListener('submit', () => { btn.disabled = true; btn.textContent = 'Загружаю…'; });
+</script>
+{% endblock %}

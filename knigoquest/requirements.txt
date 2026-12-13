@@ -1,0 +1,7 @@
+flask>=3.0
+natasha>=1.6
+# pymorphy2 (зависимость natasha) берёт словари через pkg_resources,
+# которого нет в новых setuptools
+setuptools<81
+ebooklib>=0.18
+lxml>=5.0

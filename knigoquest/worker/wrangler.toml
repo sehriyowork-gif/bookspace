@@ -1,0 +1,16 @@
+# Для публикации из командной строки (npx wrangler deploy).
+# Через сайт Cloudflare этот файл не нужен: см. DEPLOY.md.
+name = "knigoquest-ai"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[kv_namespaces]]
+binding = "CACHE"
+id = "ВСТАВЬТЕ_ID_ХРАНИЛИЩА"
+
+[vars]
+ALLOWED_ORIGINS = "https://ВАШ-ЛОГИН.github.io"
+PER_IP_PER_DAY = "30"
+TOTAL_PER_DAY = "500"
+
+# Ключ задаётся секретом, не здесь:  npx wrangler secret put GEMINI_KEY

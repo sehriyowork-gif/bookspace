@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}{{ meta.title }} — Книгоквест{% endblock %}
+{% block content %}
+<section class="book-head">
+  <div>
+    <h1>{{ meta.title }}</h1>
+    {% if meta.author %}<p class="muted">{{ meta.author }}</p>{% endif %}
+  </div>
+  <div class="stats">
+    <div><b>{{ meta.chapters }}</b><span>{{ (meta.chapters | plural('глава,главы,глав')).split(' ', 1)[1] }}</span></div>
+    <div><b>{{ meta.characters }}</b><span>{{ (meta.characters | plural('герой,героя,героев')).split(' ', 1)[1] }}</span></div>
+    <div><b>{{ meta.quotes }}</b><span>{{ (meta.quotes | plural('реплика,реплики,реплик')).split(' ', 1)[1] }}</span></div>
+  </div>
+</section>
+
+<form class="card setup" action="{{ url_for('play', book_id=meta.id) }}" method="get" id="setup">
+  <div class="field">
+    <label for="upto">Я прочитал(а) до</label>
+    <select name="upto" id="upto">
+      {% for t in chapters %}
+        <option value="{{ loop.index0 }}" {% if loop.last %}selected{% endif %}>{{ t }}</option>
+      {% endfor %}
+    </select>
+    <p class="small muted">Вопросы и герои будут только из этих глав — без спойлеров.</p>
+  </div>
+
+  <div class="field">
+    <span class="label">Игра</span>
+    <div class="game-grid">
+      {% for key, g in games.items() %}
+      <label class="game-option" data-game="{{ key }}">
+        <input type="radio" name="game" value="{{ key }}" {% if key == 'mix' %}checked{% endif %}>
+        <span class="game-title">{{ g.title }}</span>
+        <span class="small muted">{{ g.desc }}</span>
+        <span class="small unavailable">Мало материала в этих главах</span>
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="field field-row">
+    <label for="count">Вопросов</label>
+    <select name="count" id="count">
+      {% for n in [5, 10, 15, 20] %}<option value="{{ n }}" {% if n == 10 %}selected{% endif %}>{{ n }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-primary" type="submit" id="start">Играть</button>
+  </div>
+</form>
+
+<div class="two-cols">
+  <section class="card">
+    <h2>Герои</h2>
+    <p class="small muted">Найдены автоматически, по главам до выбранной.</p>
+    <ul class="char-list" id="characters"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Мои результаты</h2>
+    {% if results %}
+    <table class="results">
+      {% for r in results %}
+      <tr>
+        <td>{{ games[r.game].title }}</td>
+        <td class="small muted">до гл. {{ r.upto + 1 }}</td>
+        <td class="score {% if r.score / r.total >= 0.8 %}good{% elif r.score / r.total < 0.5 %}bad{% endif %}">{{ r.score }}/{{ r.total }}</td>
+        <td class="small muted">{{ r.time | datetime }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p class="muted">Пока пусто — сыграй первую игру.</p>
+    {% endif %}
+  </section>
+</div>
+
+<form class="danger-zone" action="{{ url_for('delete', book_id=meta.id) }}" method="post"
+      onsubmit="return confirm('Удалить книгу и все результаты?')">
+  <button class="btn btn-link">Удалить книгу</button>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const availableUrl = {{ url_for('book_available', book_id=meta.id) | tojson }};
+  const storeKey = 'kq-upto-' + {{ meta.id | tojson }};
+  const upto = document.getElementById('upto');
+  const start = document.getElementById('start');
+
+  try {
+    const saved = localStorage.getItem(storeKey);
+    if (saved !== null && upto.querySelector(`option[value="${saved}"]`)) upto.value = saved;
+  } catch (e) {}
+
+  async function refresh() {
+    try { localStorage.setItem(storeKey, upto.value); } catch (e) {}
+    const r = await fetch(availableUrl + '?upto=' + upto.value);
+    const data = await r.json();
+
+    document.querySelectorAll('.game-option').forEach(el => {
+      const ok = data.games[el.dataset.game];
+      el.classList.toggle('disabled', !ok);
+      el.querySelector('input').disabled = !ok;
+    });
+    const checked = document.querySelector('input[name=game]:checked');
+    if (!checked || checked.disabled) {
+      const first = document.querySelector('input[name=game]:not(:disabled)');
+      if (first) first.checked = true;
+    }
+    start.disabled = !document.querySelector('input[name=game]:checked:not(:disabled)');
+
+    const list = document.getElementById('characters');
+    list.innerHTML = '';
+    if (!data.characters.length) {
+      list.innerHTML = '<li class="muted">Пока никого не нашли.</li>';
+    }
+    const max = Math.max(1, ...data.characters.map(c => c.mentions));
+    for (const c of data.characters) {
+      const li = document.createElement('li');
+      li.innerHTML = '<span class="char-name"></span><span class="char-bar"><span></span></span><span class="small muted"></span>';
+      li.querySelector('.char-name').textContent = c.name;
+      li.querySelector('.char-bar span').style.width = (100 * c.mentions / max) + '%';
+      li.querySelector('.muted').textContent = c.mentions;
+      list.appendChild(li);
+    }
+  }
+  upto.addEventListener('change', refresh);
+  refresh();
+</script>
+{% endblock %}

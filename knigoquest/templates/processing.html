@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ meta.title }} — Книгоквест{% endblock %}
+{% block content %}
+<section class="card processing">
+  <h1>{{ meta.title }}</h1>
+  {% if meta.status == 'error' %}
+    <p class="error-text">{{ meta.error }}</p>
+    <form action="{{ url_for('delete', book_id=meta.id) }}" method="post">
+      <button class="btn">Удалить и загрузить другую</button>
+    </form>
+  {% else %}
+    <p class="muted" id="stage">{{ status_text[meta.status] }}…</p>
+    <div class="progress"><div class="progress-bar" id="bar"></div></div>
+    <p class="small muted">Книга обрабатывается один раз: потом игры открываются мгновенно.
+      Обычный роман занимает от нескольких секунд до пары минут.</p>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if meta.status != 'error' %}
+<script>
+  const statusUrl = {{ url_for('book_status', book_id=meta.id) | tojson }};
+  async function poll() {
+    try {
+      const r = await fetch(statusUrl);
+      const s = await r.json();
+      if (s.status === 'ready' || s.status === 'error') { location.reload(); return; }
+      document.getElementById('stage').textContent = s.text + '…';
+      const share = s.status === 'analyzing' ? 0.1 + 0.9 * s.progress : 0.05;
+      document.getElementById('bar').style.width = Math.round(share * 100) + '%';
+    } catch (e) { /* сервер перезапускается — попробуем ещё раз */ }
+    setTimeout(poll, 800);
+  }
+  poll();
+</script>
+{% endif %}
+{% endblock %}

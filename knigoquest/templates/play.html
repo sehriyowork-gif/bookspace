@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ game_info.title }} — {{ meta.title }}{% endblock %}
+{% block content %}
+<div class="play-head">
+  <a class="small muted" href="{{ url_for('book', book_id=meta.id) }}">← {{ meta.title }}</a>
+  <div class="play-meta">
+    <span class="game-name">{{ game_info.title }}</span>
+    <span class="small muted" id="counter"></span>
+  </div>
+  <div class="progress thin"><div class="progress-bar" id="bar"></div></div>
+</div>
+
+<section class="card question" id="question">
+  <p class="q-prompt" id="prompt"></p>
+  <blockquote class="q-body" id="body"></blockquote>
+  <div class="options" id="options"></div>
+  <div class="reveal" id="reveal" hidden>
+    <div class="reveal-verdict" id="verdict"></div>
+    <blockquote class="reveal-text" id="reveal-text"></blockquote>
+    <p class="small muted" id="note"></p>
+    <button class="btn btn-primary" id="next">Дальше</button>
+  </div>
+</section>
+
+<section class="card finish" id="finish" hidden>
+  <div class="finish-score" id="final-score"></div>
+  <p class="finish-verdict" id="final-verdict"></p>
+  <div id="mistakes"></div>
+  <div class="finish-actions">
+    <a class="btn btn-primary" href="{{ url_for('play', book_id=meta.id, game=game, upto=upto, count=count) }}">Ещё раз</a>
+    <a class="btn" href="{{ url_for('book', book_id=meta.id) }}">Выбрать другую игру</a>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.QUIZ = {
+    questions: {{ questions | tojson }},
+    game: {{ game | tojson }},
+    upto: {{ upto }},
+    resultUrl: {{ url_for('save_result', book_id=meta.id) | tojson }},
+  };
+</script>
+<script src="{{ url_for('static', filename='play.js') }}"></script>
+{% endblock %}
